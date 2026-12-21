@@ -1,0 +1,18 @@
+"use client";
+import {useState} from 'react';
+import {useForm} from 'react-hook-form';
+import {zodResolver} from '@hookform/resolvers/zod';
+import {useRouter} from 'next/navigation';
+import {signOut,useSession} from 'next-auth/react';
+import {toast} from 'sonner';
+import type {SafeUser} from '@/types';
+import {profileSchema,changePasswordSchema} from '@/lib/validations';
+import {useCurrencyStore} from '@/store/use-currency';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+export function SettingsClient({user}:{user:SafeUser}){
+ const router=useRouter(),{update}=useSession(); const [prefs,setPrefs]=useState(user.notificationPrefs);
+ const profile=useForm<any>({resolver:zodResolver(profileSchema),defaultValues:user});const password=useForm<any>({resolver:zodResolver(changePasswordSchema)});
+ async function request(method:string,body:any,url='/api/user'){try{let r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let d=await r.json();if(!r.ok)throw Error(d.error||'Unable to save');toast.success(d.message||'Saved');await update();router.refresh();return true}catch(e:any){toast.error(e.message);return false}}
+ return <main className="container max-w-4xl py-12 space-y-6"><h1 className="font-display text-4xl font-bold">Account Settings</h1><form className="glass-card rounded-3xl p-6 space-y-4" onSubmit={profile.handleSubmit(v=>request('PATCH',v))}><h2 className="text-xl font-bold">Profile</h2>{['name','phone','location','bio'].map(k=><label key={k} className="block text-sm capitalize">{k}<Input {...profile.register(k)}/><span className="text-destructive text-xs">{String((profile.formState.errors as any)[k]?.message||'')}</span></label>)}<Button>Save profile</Button></form><form className="glass-card rounded-3xl p-6 space-y-4" onSubmit={password.handleSubmit(v=>request('POST',v))}><h2 className="text-xl font-bold">Change password</h2>{['currentPassword','newPassword','confirmPassword'].map(k=><label key={k} className="block text-sm">{k.replace(/([A-Z])/g,' $1')}<Input type="password" {...password.register(k)}/><span className="text-destructive text-xs">{String((password.formState.errors as any)[k]?.message||'')}</span></label>)}<Button>Update password</Button></form><div className="glass-card rounded-3xl p-6 space-y-4"><h2 className="text-xl font-bold">Display currency</h2><select defaultValue={user.currency} className="rounded-lg border bg-background p-2" onChange={async e=>{const value=e.target.value as typeof user.currency;if(await request('PATCH',{currency:value}))useCurrencyStore.getState().setCurrency(value)}}>{['USD','EUR','GBP','NGN','AED','ZAR'].map(c=><option key={c}>{c}</option>)}</select></div><div className="glass-card rounded-3xl p-6 space-y-3"><h2 className="text-xl font-bold">Notifications</h2>{(['rentAlerts','newProperties','monthlyDigest','marketUpdates'] as const).map(k=><label key={k} className="flex gap-2"><input type="checkbox" checked={prefs[k]} onChange={e=>setPrefs({...prefs,[k]:e.target.checked})}/>{k.replace(/([A-Z])/g,' $1')}</label>)}<Button onClick={()=>request('PATCH',{notificationPrefs:prefs})}>Save preferences</Button></div><div className="glass-card rounded-3xl p-6 space-y-3"><h2 className="text-xl font-bold">Demo account</h2><p className="text-sm text-muted-foreground">Reset your simulated holdings and wallet to the starting balance.</p><Button variant="destructive" onClick={()=>{if(confirm('Reset your demo portfolio?'))request('POST',{},'/api/demo/reset')}}>Reset demo portfolio</Button> <Button variant="outline" onClick={()=>signOut({callbackUrl:'/'})}>Sign out</Button></div></main>
+}

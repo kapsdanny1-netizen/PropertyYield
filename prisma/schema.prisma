@@ -1,0 +1,262 @@
+// PropertyYield — Production PostgreSQL schema (Supabase / Neon / self-hosted Postgres)
+//
+// Quick start with Postgres or Supabase:
+//   1. Copy `.env.example` to `.env` and set `DATABASE_URL` and `DATA_PROVIDER=prisma`.
+//   2. Apply tables either with Prisma Migrate (`npx prisma migrate dev --name init`)
+//      OR paste `prisma/sql/001_init_postgres.sql` into your Supabase SQL Editor.
+//   3. Run `npx prisma generate` then `npm run prisma:seed`.
+//   4. Start with `npm run dev` (or deploy on Vercel).
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PropertyType {
+  APARTMENT
+  VILLA
+  PENTHOUSE
+  TOWNHOUSE
+  COMMERCIAL
+}
+
+enum PropertyStatus {
+  FUNDING
+  FUNDED
+  NEW
+}
+
+enum TransactionType {
+  INVESTMENT
+  RENT_PAYOUT
+  WALLET_TOPUP
+  SHARE_SALE
+}
+
+model User {
+  id               String           @id
+  name             String
+  email            String           @unique
+  passwordHash     String?
+  image            String?
+  role             Role             @default(USER)
+  walletBalance    Decimal          @default(250000) @db.Decimal(18, 2)
+  currency         String           @default("USD")
+  phone            String           @default("")
+  location         String           @default("")
+  bio              String           @default("") @db.Text
+  notificationPrefs Json            @default("{\"rentAlerts\":true,\"newProperties\":true,\"monthlyDigest\":true,\"marketUpdates\":true}")
+  emailVerified    DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  holdings         Holding[]
+  transactions     Transaction[]
+  incomePayments   IncomePayment[]
+  wishlists        Wishlist[]
+  emails           EmailMessage[]
+  resetTokens      PasswordResetToken[]
+  accounts         Account[]
+  sessions         Session[]
+
+  @@index([email])
+}
+
+model Property {
+  id                     String             @id
+  slug                   String             @unique
+  title                  String
+  tagline                String
+  description            String             @db.Text
+  neighborhoodDescription String            @db.Text
+  type                   PropertyType
+  status                 PropertyStatus     @default(FUNDING)
+  city                   String
+  state                  String
+  country                String
+  address                String
+  postalCode             String             @default("")
+  latitude               Float
+  longitude              Float
+  price                  Decimal            @db.Decimal(18, 2)
+  sharePrice             Decimal            @db.Decimal(12, 2)
+  totalShares            Int
+  availableShares        Int
+  minShares              Int                @default(10)
+  fractionalAvailable    Boolean            @default(true)
+  expectedYield          Float
+  appreciationRate       Float
+  valuationMultiplier    Float              @default(1)
+  occupancyRate          Float
+  annualGrossRent        Float
+  operatingExpenses      Float
+  opExRatio              Float
+  managementFeeRate      Float
+  bedrooms               Int                @default(0)
+  bathrooms              Int                @default(0)
+  areaSqft               Int
+  unitCount              Int                @default(1)
+  yearBuilt              Int
+  featured               Boolean            @default(false)
+  images                 String[]
+  highlights             String[]
+  tags                   String[]
+  nearby                 Json               @default("[]")
+  investorCount          Int                @default(0)
+  createdAt              DateTime           @default(now())
+  documents              PropertyDocument[]
+  holdings               Holding[]
+  transactions           Transaction[]
+  incomePayments         IncomePayment[]
+  wishlists              Wishlist[]
+
+  @@index([city])
+  @@index([type])
+  @@index([featured])
+}
+
+model PropertyDocument {
+  id         String   @id
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  title      String
+  category   String
+  summary    String   @db.Text
+  pages      Int
+  sizeLabel  String
+  updatedAt  DateTime @default(now())
+
+  @@index([propertyId])
+}
+
+model Holding {
+  id             String   @id
+  userId         String
+  propertyId     String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  shares         Int
+  amountInvested Decimal  @db.Decimal(18, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  incomePayments IncomePayment[]
+
+  @@unique([userId, propertyId])
+  @@index([propertyId])
+}
+
+model Transaction {
+  id            String          @id
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          TransactionType
+  amount        Decimal         @db.Decimal(18, 2)
+  shares        Int?
+  propertyId    String?
+  property      Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyTitle String?
+  propertySlug  String?
+  reference     String
+  description   String          @db.Text
+  status        String          @default("COMPLETED")
+  createdAt     DateTime        @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model IncomePayment {
+  id            String    @id
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdingId     String?
+  holding       Holding?  @relation(fields: [holdingId], references: [id], onDelete: SetNull)
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  propertyTitle String?
+  propertySlug  String?
+  amount        Decimal   @db.Decimal(18, 2)
+  monthKey      String
+  paidAt        DateTime  @default(now())
+  status        String    @default("PAID")
+
+  @@index([userId, monthKey])
+}
+
+model Wishlist {
+  id         String   @id
+  userId     String
+  propertyId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, propertyId])
+}
+
+model EmailMessage {
+  id          String    @id
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipient   String
+  subject     String
+  body        String    @db.Text
+  category    String
+  sentAt      DateTime  @default(now())
+  readAt      DateTime?
+  deliveredBy String    @default("SIMULATED_OUTBOX")
+
+  @@index([userId, sentAt])
+}
+
+model PasswordResetToken {
+  id        String    @id
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean   @default(false)
+}
+
+// Standard NextAuth models (included so PrismaAdapter can be enabled when using OAuth/Database sessions)
+model Account {
+  id                String  @id
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
