@@ -1,0 +1,2 @@
+import {requireAdmin} from '@/lib/session';import {getStore} from '@/lib/store';import {notFound} from 'next/navigation';import {PropertyForm} from '@/components/admin/property-form';
+export const dynamic='force-dynamic';export default async function Page({params}:{params:{id:string}}){await requireAdmin();const property=await getStore().getProperty(params.id);if(!property)notFound();return <PropertyForm property={property}/>}
