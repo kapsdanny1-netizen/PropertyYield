@@ -5,7 +5,7 @@
   "description": "PropertyYield — premium fractional & full real estate investment platform (Demo Mode ready, Prisma + PostgreSQL/Supabase production-ready).",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",

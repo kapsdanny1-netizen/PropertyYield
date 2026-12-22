@@ -1,4 +1,3 @@
-import { createRequire } from "module";
 import crypto from "crypto";
 import type {
   BuyOrderResult,
@@ -37,15 +36,11 @@ import {
   valuePerShare,
 } from "@/lib/utils";
 
-/**
- * Loads @prisma/client at runtime on Node.js servers.
- * Uses createRequire so Next.js production builds and offline demo environments
- * do not require a generated Prisma Client to be present on disk.
- */
+/** Load the client lazily, while leaving a literal import for serverless file tracing. */
 function loadPrismaClientCtor(): new (opts?: Record<string, unknown>) => any {
-  const nodeRequire = createRequire(`${process.cwd()}/package.json`);
-  const mod = nodeRequire("@prisma/client");
-  return mod.PrismaClient;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { PrismaClient } = require("@prisma/client") as { PrismaClient: new (opts?: Record<string, unknown>) => any };
+  return PrismaClient;
 }
 
 function getClient(): any {
