@@ -5,6 +5,8 @@ import { createPrismaStore } from "@/lib/store/prisma-store";
 let storeInstance: Store | null = null;
 
 export function shouldUsePrisma() {
+  // An explicit local provider must not be overridden by a platform-injected URL.
+  if (process.env.DATA_PROVIDER === "local") return false;
   return (
     process.env.DATA_PROVIDER === "prisma" ||
     Boolean(

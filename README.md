@@ -17,6 +17,12 @@ Use the demo buttons on the login screen. You can browse without an account; sig
 
 For a PostgreSQL-backed installation, configure `DATA_PROVIDER=prisma` and `DATABASE_URL` in your environment, and provision the schema using the Prisma schema and migrations under `prisma/`. A generated Prisma client matching the installed Prisma version is required in the deployment environment. See `.env.example` for optional OAuth and email settings. Database connectivity and deployment depend on your infrastructure; do not use demo secrets in production.
 
+## Deploying to Vercel
+
+Use a persistent PostgreSQL database for accounts and investments. In the Vercel project settings, configure `DATA_PROVIDER=prisma`, `DATABASE_URL` (a PostgreSQL connection string), `NEXTAUTH_SECRET` (a unique secret), and `NEXTAUTH_URL` (the site's actual HTTPS origin). Configure these for the target environment, apply the committed Prisma migrations to the intended database, and redeploy. Do not paste secrets into source control or support messages. Seed demo data only if desired, and only against the intended database.
+
+The standard `npm run build` detects Vercel and generates Prisma Client before building, even when Vercel caches dependencies. Do not override the Vercel build command with `next build`, since that skips client generation. The local JSON store is **not persistent or shared on Vercel**; it is for local demos only and cannot provide reliable registered accounts. Prisma configuration, schema setup, and connectivity must be verified against the actual deployment. If an error persists, check the Vercel runtime log for the full exception and stack trace; the numeric digest alone cannot identify it.
+
 ## Architecture
 
 Next.js 14 App Router and TypeScript provide pages and route handlers. NextAuth credentials sessions and server-side role checks protect investor and admin functions. `src/lib/store/` defines the local and Prisma data providers; `src/lib/portfolio.ts` contains portfolio calculations. React Hook Form and Zod support forms, Zustand persists display preferences and local wishlist/compare selections, Recharts provides charts, and Leaflet uses an offline canvas map by default. The ledger is in USD with indicative fixed display conversion rates. Styling uses Tailwind and Radix UI primitives. Local images are served from `public/images/`.
