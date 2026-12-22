@@ -22,3 +22,7 @@ For a PostgreSQL-backed installation, configure `DATA_PROVIDER=prisma` and `DATA
 Next.js 14 App Router and TypeScript provide pages and route handlers. NextAuth credentials sessions and server-side role checks protect investor and admin functions. `src/lib/store/` defines the local and Prisma data providers; `src/lib/portfolio.ts` contains portfolio calculations. React Hook Form and Zod support forms, Zustand persists display preferences and local wishlist/compare selections, Recharts provides charts, and Leaflet uses an offline canvas map by default. The ledger is in USD with indicative fixed display conversion rates. Styling uses Tailwind and Radix UI primitives. Local images are served from `public/images/`.
 
 This project is a demo, not a production investment service. Before any production use, replace demo authentication and storage assumptions, audit financial calculations and security, and obtain appropriate legal and regulatory review.
+
+### Embedded preview sign-in
+
+For an HTTPS application embedded in a cross-site preview frame, set `PY_EMBEDDED_PREVIEW=true` before building and starting the application. This opts in to Secure, SameSite=None, partitioned authentication cookies; leave it disabled for normal deployments. Browsers that block embedded cookies or do not support partitioned cookies may require opening the app in a separate tab. Set `NEXTAUTH_URL` to the actual public origin for a deployed application.

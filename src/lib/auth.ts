@@ -50,7 +50,29 @@ if (process.env.GITHUB_ID && process.env.GITHUB_SECRET) {
   );
 }
 
+// Embedded HTTPS previews are cross-site frames. Partitioned, secure cookies allow
+// the preview to retain a session without changing normal production defaults.
+const embeddedPreview = process.env.PY_EMBEDDED_PREVIEW === "true";
+const previewCookieOptions = {
+  httpOnly: true,
+  sameSite: "none" as const,
+  path: "/",
+  secure: true,
+  partitioned: true,
+};
+
 export const authOptions: NextAuthOptions = {
+  ...(embeddedPreview ? {
+    useSecureCookies: true,
+    cookies: {
+      sessionToken: { name: "__Secure-next-auth.session-token", options: previewCookieOptions },
+      callbackUrl: { name: "__Secure-next-auth.callback-url", options: previewCookieOptions },
+      csrfToken: { name: "__Host-next-auth.csrf-token", options: previewCookieOptions },
+      pkceCodeVerifier: { name: "__Secure-next-auth.pkce.code_verifier", options: { ...previewCookieOptions, maxAge: 900 } },
+      state: { name: "__Secure-next-auth.state", options: { ...previewCookieOptions, maxAge: 900 } },
+      nonce: { name: "__Secure-next-auth.nonce", options: previewCookieOptions },
+    },
+  } : {}),
   secret:
     process.env.NEXTAUTH_SECRET ||
     "propertyyield-demo-secret-change-me-in-production-0123456789",

@@ -4,6 +4,9 @@ export default withAuth({
   secret:
     process.env.NEXTAUTH_SECRET ||
     "propertyyield-demo-secret-change-me-in-production-0123456789",
+  ...(process.env.PY_EMBEDDED_PREVIEW === "true"
+    ? { cookies: { sessionToken: { name: "__Secure-next-auth.session-token" } } }
+    : {}),
   pages: {
     signIn: "/login",
   },
